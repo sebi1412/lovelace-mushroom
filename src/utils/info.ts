@@ -9,6 +9,7 @@ export const INFOS = [
   "state",
   "last-changed",
   "last-updated",
+  "last-seen",
   "none",
 ] as const;
 export type Info = (typeof INFOS)[number];
@@ -21,12 +22,16 @@ export function computeInfoDisplay(
   name: string,
   state: string,
   stateObj: HassEntity,
-  hass: HomeAssistant
+  hass: HomeAssistant,
+  lastseen?: HassEntity
 ) {
+  const hasValidLastSeen =
+    lastseen != null && isAvailable(lastseen) && !isUnknown(lastseen);
+
   switch (info) {
     case "name":
       return name;
-    case "state":
+    case "state": {
       const domain = stateObj.entity_id.split(".")[0];
       if (
         (stateObj.attributes.device_class === "timestamp" ||
@@ -41,9 +46,19 @@ export function computeInfoDisplay(
             capitalize
           ></ha-relative-time>
         `;
-      } else {
-        return state;
       }
+      if (hasValidLastSeen) {
+        return html`
+          ${state} -
+          <ha-relative-time
+            .hass=${hass}
+            .datetime=${lastseen.state}
+            capitalize
+          ></ha-relative-time>
+        `;
+      }
+      return state;
+    }
     case "last-changed":
       return html`
         <ha-relative-time
@@ -60,6 +75,16 @@ export function computeInfoDisplay(
           capitalize
         ></ha-relative-time>
       `;
+    case "last-seen":
+      return hasValidLastSeen
+        ? html`
+            <ha-relative-time
+              .hass=${hass}
+              .datetime=${lastseen.state}
+              capitalize
+            ></ha-relative-time>
+          `
+        : undefined;
     case "none":
       return undefined;
   }
